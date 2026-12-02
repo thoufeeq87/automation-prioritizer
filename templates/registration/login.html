@@ -1,0 +1,7 @@
+{% extends "base.html" %}
+{% block title %}Log in · Automation Prioritizer{% endblock %}
+{% block content %}
+  {% url 'accounts:signup' as signup_url %}
+  {% include "registration/_form_card.html" with heading="Log in" button="Log in" %}
+  <p class="mt-4 text-center text-sm text-slate-600">No account? <a class="text-indigo-600 hover:underline" href="{{ signup_url }}">Sign up</a></p>
+{% endblock %}

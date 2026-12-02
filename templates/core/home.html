@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="py-12 text-center">
+  <h1 class="text-4xl font-bold tracking-tight">What should you automate first?</h1>
+  <p class="mx-auto mt-4 max-w-xl text-slate-600">
+    Tell us your business type and the tasks you do every week. We'll rank them by automation
+    potential and estimate the hours you'd save.
+  </p>
+  <a href="{% url 'analyzer:new' %}" class="mt-6 inline-block rounded-md bg-indigo-600 px-6 py-3 font-medium text-white hover:bg-indigo-700">Get started</a>
+</section>
+{% endblock %}
