@@ -14,6 +14,8 @@ import os
 import sys
 from pathlib import Path
 
+import dj_database_url
+from django.core.exceptions import ImproperlyConfigured
 from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
@@ -22,31 +24,57 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 load_dotenv(BASE_DIR / '.env')
 
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/5.2/howto/deployment/checklist/
-
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = os.environ.get('DJANGO_SECRET_KEY', 'django-insecure-dev-only-change-me')
-
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = os.environ.get('DJANGO_DEBUG', '1') == '1'
-
-ALLOWED_HOSTS = [h for h in os.environ.get('DJANGO_ALLOWED_HOSTS', 'localhost,127.0.0.1').split(',') if h]
-
-
 def _env_list(name, default=''):
     return [v.strip() for v in os.environ.get(name, default).split(',') if v.strip()]
 
 
-# Reverse-proxy support (e.g. code-server). All values come from .env so this stays dev-only.
-CSRF_TRUSTED_ORIGINS = _env_list('DJANGO_CSRF_TRUSTED_ORIGINS')
-# URL prefix the proxy serves the app under, e.g. /proxy/8000 (no trailing slash). Empty = none.
-FORCE_SCRIPT_NAME = os.environ.get('DJANGO_FORCE_SCRIPT_NAME', '').rstrip('/') or None
-if os.environ.get('DJANGO_BEHIND_PROXY') == '1':
+def _env_bool(name, default=False):
+    value = os.environ.get(name)
+    return default if value is None else value.strip().lower() in ('1', 'true', 'yes', 'on')
+
+
+def _env_int(name, default):
+    try:
+        return int(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+TESTING = 'test' in sys.argv[1:2]
+
+# DEBUG defaults to False so a forgotten variable can never leave production in debug mode.
+DEBUG = _env_bool('DEBUG', False)
+
+SECRET_KEY = os.environ.get('SECRET_KEY', '')
+if not SECRET_KEY:
+    if DEBUG or TESTING:
+        SECRET_KEY = 'django-insecure-dev-only-change-me'
+    else:
+        raise ImproperlyConfigured('The SECRET_KEY environment variable is required when DEBUG is off.')
+elif not (DEBUG or TESTING) and (SECRET_KEY == 'change-me' or SECRET_KEY.startswith('django-insecure')):
+    raise ImproperlyConfigured('SECRET_KEY is still a placeholder; set a long random value.')
+
+# localhost is always allowed so container health checks (which use it as the Host) pass.
+ALLOWED_HOSTS = sorted({*_env_list('ALLOWED_HOSTS'), 'localhost', '127.0.0.1'})
+CSRF_TRUSTED_ORIGINS = _env_list('CSRF_TRUSTED_ORIGINS')
+
+# TLS is terminated by the reverse proxy (Coolify/Traefik), which sets X-Forwarded-Proto.
+if not DEBUG or _env_bool('BEHIND_PROXY'):
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
-# Set to 1 when the proxy (code-server's /proxy/) re-adds the prefix to redirect Location headers.
-PROXY_REWRITES_LOCATION = os.environ.get('DJANGO_PROXY_REWRITES_LOCATION') == '1'
-if 'test' in sys.argv[1:2]:
+if not DEBUG:
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+SECURE_SSL_REDIRECT = _env_bool('SECURE_SSL_REDIRECT', False)  # Coolify already redirects to HTTPS
+SECURE_HSTS_SECONDS = _env_int('SECURE_HSTS_SECONDS', 0)
+
+# The whole app (pages, admin, static files, health check) is served under this path prefix.
+URL_PREFIX = os.environ.get('URL_PREFIX', 'tools').strip('/')
+
+# Dev-only: serve under a path prefix such as code-server's /proxy/8000 (no trailing slash).
+FORCE_SCRIPT_NAME = os.environ.get('FORCE_SCRIPT_NAME', '').rstrip('/') or None
+# Dev-only: code-server re-adds the prefix to redirect Location headers on /proxy/ URLs.
+PROXY_REWRITES_LOCATION = _env_bool('PROXY_REWRITES_LOCATION')
+if TESTING:
     FORCE_SCRIPT_NAME = None  # keep the test suite independent of a developer's .env
 
 
@@ -74,6 +102,10 @@ MIDDLEWARE = [
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
 ]
 
+if not (DEBUG or TESTING):
+    # Production only: serves collected static files (dev uses runserver's own static handling).
+    MIDDLEWARE.insert(1, 'whitenoise.middleware.WhiteNoiseMiddleware')
+
 ROOT_URLCONF = 'config.urls'
 
 TEMPLATES = [
@@ -97,11 +129,13 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
 
+# PostgreSQL via DATABASE_URL (e.g. postgres://user:pass@host:5432/dbname); SQLite when unset.
 DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
-    }
+    'default': dj_database_url.config(
+        default=f"sqlite:///{BASE_DIR / 'db.sqlite3'}",
+        conn_max_age=600,
+        conn_health_checks=True,
+    )
 }
 
 
@@ -139,7 +173,17 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/5.2/howto/static-files/
 
-STATIC_URL = f"{FORCE_SCRIPT_NAME or ''}/static/"
+STATIC_URL = f"{FORCE_SCRIPT_NAME or ''}/{URL_PREFIX + '/' if URL_PREFIX else ''}static/"
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {
+        # Hashed, compressed files in production; plain storage in dev and tests, where
+        # collectstatic has not necessarily run.
+        'BACKEND': ('django.contrib.staticfiles.storage.StaticFilesStorage' if DEBUG or TESTING
+                    else 'whitenoise.storage.CompressedManifestStaticFilesStorage'),
+    },
+}
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/5.2/ref/settings/#default-auto-field
@@ -159,24 +203,39 @@ ANTHROPIC_MODEL = os.environ.get('ANTHROPIC_MODEL', 'claude-sonnet-5-5')
 MAX_TASKS_PER_ANALYSIS = 20
 MAX_HOURS_PER_TASK = 80
 
+# Rate limits for AI calls, per client IP. Counters live in the database cache table so they
+# are shared by every gunicorn worker. Set a limit to 0 to disable it.
+AI_RATE_LIMIT_PER_MINUTE = _env_int('AI_RATE_LIMIT_PER_MINUTE', 5)
+AI_RATE_LIMIT_PER_DAY = _env_int('AI_RATE_LIMIT_PER_DAY', 20)
+# Number of reverse proxies in front of the app (Coolify's Traefik = 1; add 1 for Cloudflare).
+# The client IP is read from X-Forwarded-For that many entries from the right, so clients
+# cannot fake it. Use 0 when nothing sits in front of the app.
+TRUSTED_PROXY_COUNT = _env_int('TRUSTED_PROXY_COUNT', 0 if DEBUG else 1)
+
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'rate_limit_cache',  # created by `manage.py createcachetable`
+        # Culling deletes arbitrary rows, which would silently reset counters, so keep it huge.
+        'OPTIONS': {'MAX_ENTRIES': 1_000_000, 'CULL_FREQUENCY': 3},
+    }
+}
+
 if PROXY_REWRITES_LOCATION:
     MIDDLEWARE.append('config.middleware.StripProxyPrefixFromRedirects')
 
-# Logging: app errors go to the console and to logs/app.log
-LOG_DIR = BASE_DIR / 'logs'
-LOG_DIR.mkdir(exist_ok=True)
+# Logging: console always (Coolify shows container logs); logs/app.log too in local development.
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'formatters': {'std': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'}},
-    'handlers': {
-        'console': {'class': 'logging.StreamHandler', 'formatter': 'std'},
-        'file': {'class': 'logging.FileHandler', 'filename': str(LOG_DIR / 'app.log'),
-                 'formatter': 'std', 'encoding': 'utf-8'},
-    },
-    'loggers': {
-        'apps': {'handlers': ['console', 'file'], 'level': 'INFO'},
-    },
+    'handlers': {'console': {'class': 'logging.StreamHandler', 'formatter': 'std'}},
+    'loggers': {'apps': {'handlers': ['console'], 'level': 'INFO'}},
 }
-if 'test' in sys.argv[1:2]:  # keep test noise out of logs/app.log
-    LOGGING['loggers']['apps']['handlers'] = ['console']
+if DEBUG and not TESTING:
+    LOG_DIR = BASE_DIR / 'logs'
+    LOG_DIR.mkdir(exist_ok=True)
+    LOGGING['handlers']['file'] = {
+        'class': 'logging.FileHandler', 'filename': str(LOG_DIR / 'app.log'),
+        'formatter': 'std', 'encoding': 'utf-8'}
+    LOGGING['loggers']['apps']['handlers'].append('file')

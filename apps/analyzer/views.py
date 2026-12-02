@@ -9,6 +9,7 @@ from django.views.decorators.http import require_http_methods
 from .forms import AnalysisForm
 from .models import Analysis, TaskResult
 from .services.llm import AnalysisError, analyze_tasks
+from .services.ratelimit import check_ai_rate_limit
 from .services.ranking import total_hours_saved
 
 logger = logging.getLogger(__name__)
@@ -28,6 +29,13 @@ def new_analysis(request):
     if request.method == 'POST':
         form.bind_tasks(request.POST)
         if form.is_valid():
+            decision = check_ai_rate_limit(request)
+            if not decision.allowed:
+                response = render(request, 'analyzer/new.html', {
+                    'form': form, 'error': decision.message,
+                    'max_tasks': settings.MAX_TASKS_PER_ANALYSIS}, status=429)
+                response['Retry-After'] = str(decision.retry_after)
+                return response
             business_type = form.cleaned_data['business_type'].strip()
             analysis = Analysis.objects.create(user=request.user, business_type=business_type)
             try:

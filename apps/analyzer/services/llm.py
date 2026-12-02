@@ -13,6 +13,7 @@ from .ranking import ScoredTask, rank_tasks
 logger = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 2  # one retry on malformed output
+REQUEST_TIMEOUT = 60.0  # seconds per API request, so a hung call cannot pin a worker
 _TENTH = Decimal('0.1')
 
 
@@ -123,7 +124,8 @@ def analyze_tasks(business_type, tasks, client=None):
         if not settings.ANTHROPIC_API_KEY:
             logger.error('ANTHROPIC_API_KEY is not set')
             raise AnalysisError('The AI service is unavailable right now. Please try again later.')
-        client = anthropic.Anthropic(api_key=settings.ANTHROPIC_API_KEY)
+        client = anthropic.Anthropic(
+            api_key=settings.ANTHROPIC_API_KEY, timeout=REQUEST_TIMEOUT, max_retries=1)
 
     last_problem = None
     for attempt in range(1, MAX_ATTEMPTS + 1):

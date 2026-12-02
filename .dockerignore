@@ -1,0 +1,24 @@
+# Secrets and local state must never be baked into the image
+.env
+.env.*
+!.env.example
+db.sqlite3
+logs/
+
+# VCS, tooling, caches
+.git
+.gitignore
+.venv/
+__pycache__/
+*.pyc
+.vscode/
+.idea/
+
+# Rebuilt inside the image
+staticfiles/
+
+# Not needed at runtime
+Dockerfile
+.dockerignore
+plan.md
+README.md
