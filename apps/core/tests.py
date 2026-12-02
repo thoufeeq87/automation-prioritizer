@@ -1,29 +1,37 @@
-from django.test import TestCase
+import re
 
-# Create your tests here.
+from django.conf import settings
+from django.contrib.auth.models import User
+from django.core.management import call_command
+from django.http import HttpResponse, HttpResponseRedirect
+from django.test import RequestFactory, TestCase, override_settings
+from django.urls import clear_script_prefix, get_resolver, reverse, set_script_prefix
 
+from config.middleware import StripProxyPrefixFromRedirects
 
-from django.test import TestCase
-from django.urls import clear_script_prefix, reverse, set_script_prefix
+# The only URLs allowed outside /tools/: links in the shared header and footer that point at the
+# main thoufai.com site. They are root paths on purpose (served by the main site, not this app).
+MAIN_SITE_LINKS = {
+    '/', '/blog.html', '/news.html', '/about.html', '/disclosure.html', '/privacy.html',
+    '/cookies.html', '/terms.html', '/subscribe',
+}
 
 
 class ScriptPrefixTests(TestCase):
+    """FORCE_SCRIPT_NAME (dev proxy) must prefix every link this app generates."""
+
     def tearDown(self):
         clear_script_prefix()
 
     def test_links_honour_script_prefix(self):
+        call_command('seed_tools')
         set_script_prefix('/proxy/8000/')
-        self.assertEqual(reverse('analyzer:history'), '/proxy/8000/tools/analyze/')
+        self.assertEqual(reverse('analyzer:history'), '/proxy/8000/tools/automation-idea-generator/history/')
         r = self.client.get('/tools/')
         self.assertContains(r, 'href="/proxy/8000/tools/"')
         self.assertContains(r, 'href="/proxy/8000/tools/accounts/login/"')
-        self.assertNotContains(r, 'href="/tools/analyze/')
-
-
-from django.http import HttpResponse, HttpResponseRedirect
-from django.test import RequestFactory, override_settings
-
-from config.middleware import StripProxyPrefixFromRedirects
+        self.assertContains(r, 'href="/proxy/8000/tools/automation-idea-generator/"')  # the live tool's button
+        self.assertNotContains(r, 'href="/tools/')
 
 
 @override_settings(FORCE_SCRIPT_NAME='/proxy/8000')
@@ -32,12 +40,12 @@ class StripRedirectPrefixTests(TestCase):
         return StripProxyPrefixFromRedirects(lambda r: response)(RequestFactory().get('/'))
 
     def test_strips_prefix_from_location(self):
-        r = self.run_mw(HttpResponseRedirect('/proxy/8000/tools/analyze/'))
-        self.assertEqual(r['Location'], '/tools/analyze/')
+        r = self.run_mw(HttpResponseRedirect('/proxy/8000/tools/automation-idea-generator/history/'))
+        self.assertEqual(r['Location'], '/tools/automation-idea-generator/history/')
 
     def test_keeps_next_query_and_exact_prefix(self):
-        r = self.run_mw(HttpResponseRedirect('/proxy/8000/tools/accounts/login/?next=/proxy/8000/tools/analyze/new/'))
-        self.assertEqual(r['Location'], '/tools/accounts/login/?next=/proxy/8000/tools/analyze/new/')
+        r = self.run_mw(HttpResponseRedirect('/proxy/8000/tools/accounts/login/?next=/proxy/8000/tools/x/'))
+        self.assertEqual(r['Location'], '/tools/accounts/login/?next=/proxy/8000/tools/x/')
         self.assertEqual(self.run_mw(HttpResponseRedirect('/proxy/8000'))['Location'], '/')
 
     def test_leaves_other_locations_and_non_redirects(self):
@@ -46,24 +54,18 @@ class StripRedirectPrefixTests(TestCase):
         self.assertFalse(self.run_mw(HttpResponse('ok')).has_header('Location'))
 
 
-from django.conf import settings
-from django.contrib.auth.models import User
-from django.urls import get_resolver
-
-
 class UrlPrefixTests(TestCase):
-    """The whole app must live under /tools/: pages, admin, static files and the health check."""
+    """The whole app lives under /tools/: pages, admin, static files and the health check."""
 
     def test_prefix_default(self):
         self.assertEqual(settings.URL_PREFIX, 'tools')
 
     def test_only_one_top_level_route_and_it_is_the_prefix(self):
-        patterns = [str(p.pattern) for p in get_resolver().url_patterns]
-        self.assertEqual(patterns, ['tools/'])
+        self.assertEqual([str(p.pattern) for p in get_resolver().url_patterns], ['tools/'])
 
     def test_every_named_url_is_under_the_prefix(self):
-        for name in ['core:home', 'core:healthz', 'accounts:login', 'accounts:signup', 'accounts:logout',
-                     'analyzer:history', 'analyzer:new', 'admin:index', 'admin:login']:
+        for name in ['tools:index', 'core:healthz', 'accounts:login', 'accounts:signup', 'accounts:logout',
+                     'analyzer:new', 'analyzer:history', 'admin:index', 'admin:login']:
             self.assertTrue(reverse(name).startswith('/tools/'), name)
         self.assertTrue(reverse('analyzer:detail', args=[1]).startswith('/tools/'))
         self.assertTrue(settings.STATIC_URL.startswith('/tools/static/'), settings.STATIC_URL)
@@ -79,21 +81,23 @@ class UrlPrefixTests(TestCase):
         for path in ['/', '/admin/', '/admin/login/', '/analyze/', '/accounts/login/', '/healthz/', '/static/x.css']:
             self.assertEqual(self.client.get(path).status_code, 404, path)
 
-    def _assert_links_under_prefix(self, pages):
-        import re
-        for page in pages:
-            r = self.client.get(page)
-            self.assertEqual(r.status_code, 200, page)
-            for url in re.findall(r'(?:href|src|action)="(/[^"]*)"', r.content.decode()):
-                if url.startswith('//'):
-                    continue
-                self.assertTrue(url.startswith('/tools/'), f'{page} links to {url}')
+    def _internal_links(self, page):
+        r = self.client.get(page)
+        self.assertEqual(r.status_code, 200, page)
+        html = r.content.decode()
+        return [u for u in re.findall(r'(?:href|src|action)="(/[^"]*)"', html) if not u.startswith('//')]
 
-    def test_every_internal_link_on_pages_is_under_the_prefix(self):
-        self._assert_links_under_prefix(['/tools/', '/tools/accounts/login/', '/tools/accounts/signup/',
-                                         '/tools/admin/login/'])
+    def _assert_links(self, pages):
+        for page in pages:
+            for url in self._internal_links(page):
+                self.assertTrue(url.startswith('/tools/') or url in MAIN_SITE_LINKS,
+                                f'{page} links to {url}, which is neither under /tools/ nor a main-site link')
+
+    def test_every_internal_link_is_under_the_prefix_or_a_main_site_link(self):
+        self._assert_links(['/tools/', '/tools/accounts/login/', '/tools/accounts/signup/', '/tools/admin/login/'])
         User.objects.create_superuser('root', password='S3cure-pass-xyz')
         self.client.login(username='root', password='S3cure-pass-xyz')
-        self._assert_links_under_prefix([
-            '/tools/', '/tools/analyze/', '/tools/analyze/new/', '/tools/admin/',
-            '/tools/admin/analyzer/analysis/', '/tools/admin/auth/user/'])
+        self._assert_links([
+            '/tools/', '/tools/automation-idea-generator/', '/tools/automation-idea-generator/history/',
+            '/tools/admin/', '/tools/admin/analyzer/analysis/', '/tools/admin/auth/user/',
+            '/tools/admin/tools/tool/'])

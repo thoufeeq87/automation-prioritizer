@@ -21,10 +21,10 @@ python manage.py createsuperuser    # for /tools/admin/
 python manage.py runserver
 ```
 
-Open http://127.0.0.1:8000/tools/, sign up, and click **Get started**.
+Open http://127.0.0.1:8000/tools/ (the tool catalogue), sign up, and open **Automation Idea Generator**.
 
 **The whole app is served under `/tools/`**: the index page at `/tools/`, the admin at
-`/tools/admin/`, accounts at `/tools/accounts/`, analyses at `/tools/analyze/`, static files at
+`/tools/admin/`, accounts at `/tools/accounts/`, the live tool at `/tools/automation-idea-generator/`, static files at
 `/tools/static/` and the health check at `/tools/healthz/`. Nothing is served outside the prefix
 (`/` returns 404).
 
@@ -118,7 +118,8 @@ message and `Retry-After`, and no API call is made.
 
 ```
 config/                    settings, root URLs (everything under /tools/), dev proxy middleware
-apps/core/                 index page (/tools/), /tools/healthz/
+apps/core/                 /tools/healthz/
+apps/tools/                Tool catalogue model, /tools/ page, seed_tools command
 apps/accounts/             signup, login, logout
 apps/analyzer/             models, form, views, admin
   services/prompts.py      system prompt and output schema (tune scoring here)
@@ -132,12 +133,12 @@ Dockerfile, entrypoint.sh, .dockerignore
 
 ## How it works
 
-1. The form posts the business type and task rows to `/tools/analyze/new/`.
+1. The form posts the business type and task rows to `/tools/automation-idea-generator/`.
 2. The rate limiter is checked, then `analyze_tasks()` sends the tasks to Claude. Output is
    validated (every task exactly once, scores clamped to 0-100, hours saved never above the
    task's hours). Malformed output is retried once.
 3. `rank_tasks()` sorts in code by hours saved, then score. The model never decides the order.
-4. Results are saved and shown at `/tools/analyze/<id>/`. History is at `/tools/analyze/`, per user.
+4. Results are saved and shown at `/tools/automation-idea-generator/<id>/`. History is at `/tools/automation-idea-generator/history/`, per user.
 
 ## Tests
 
@@ -153,3 +154,21 @@ The LLM is mocked, so tests need no API key and make no network calls.
 - Failed analyses are kept in history with their error message.
 - Manage users and analyses in `/tools/admin/`.
 - Logs go to the console (Coolify's *Logs* tab); in local `DEBUG` mode also to `logs/app.log`.
+
+## Tool catalogue and site design
+
+- `/tools/` shows 20 tools as a responsive grid. Tools with status **live** link to
+  `/tools/<slug>/`; **coming soon** tools show a greyed button and no link. Only Automation Idea
+  Generator is live.
+- The catalogue lives in the `Tool` model (edit status/order in `/tools/admin/tools/tool/`) and is
+  seeded by `python manage.py seed_tools`, which `entrypoint.sh` runs on every start. It is
+  idempotent (matched by slug, never duplicates) and keeps your admin edits. Use
+  `python manage.py seed_tools --update` to reset rows to the catalogue values in
+  `apps/tools/catalog.py`.
+- To make a new tool live: add its Django app under `config/urls.py` at `<slug>/`, then set its
+  status to *live* in the admin.
+- The look matches thoufai.com: theme colours and fonts are set in the Tailwind config in
+  `templates/base.html`, which also holds the shared header and footer. Header/footer links to the
+  main site are root paths (`/`, `/blog.html`, `/news.html`, `/about.html`, ...), never under
+  `/tools/`; they only resolve when the main site and this app share one domain. **Tools** is the
+  active menu item. The Django admin keeps its default look.

@@ -1,24 +1,34 @@
 {% extends "base.html" %}
-{% block title %}My analyses · Automation Prioritizer{% endblock %}
+{% block title %}My analyses | Automation Idea Generator | ThoufAI{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-<div class="flex items-center justify-between">
-  <h1 class="text-2xl font-semibold">My analyses</h1>
-  <a href="{% url 'analyzer:new' %}" class="rounded-md bg-indigo-600 px-4 py-2 text-sm text-white hover:bg-indigo-700">New analysis</a>
+<div class="wrap py-10 sm:py-14">
+  <a class="font-ui text-[.95rem] font-semibold" href="{% url 'analyzer:new' %}">&larr; Automation Idea Generator</a>
+  <div class="mb-8 mt-3 flex flex-wrap items-center justify-between gap-4">
+    <h1 class="font-head text-[clamp(2rem,4.6vw,3rem)] font-extrabold leading-[1.1] tracking-[-0.03em]">My analyses</h1>
+    <a class="btn" href="{% url 'analyzer:new' %}">New analysis</a>
+  </div>
+
+  {% if analyses %}
+  <ul class="m-0 grid list-none gap-4 p-0">
+    {% for a in analyses %}
+    <li>
+      <a href="{% url 'analyzer:detail' a.pk %}" class="grid gap-1 rounded-card border border-line bg-card p-5 text-ink no-underline hover:border-brand hover:text-ink sm:grid-cols-[9rem_1fr_auto] sm:gap-6 sm:p-6">
+        <span class="pt-1 font-ui text-[.95rem] font-semibold text-ink-soft">{{ a.created_at|date:"j M Y, H:i" }}</span>
+        <span>
+          <span class="h-title block text-[1.3rem] leading-[1.25]">{{ a.business_type }}</span>
+          {% with first=a.tasks.all.0 %}{% if first %}<span class="mt-1 block text-[1.02rem] leading-[1.55] text-ink-soft">Start with: {{ first.name }}</span>{% endif %}{% endwith %}
+        </span>
+        <span class="sm:text-right">
+          {% if a.status == 'done' %}<span class="tag tag-live mb-0">{{ a.total_hours_saved }} hrs/week</span>
+          {% else %}<span class="tag mb-0 !border-ink !bg-coral !text-ink">{{ a.get_status_display }}</span>{% endif %}
+        </span>
+      </a>
+    </li>
+    {% endfor %}
+  </ul>
+  {% else %}
+  <p class="max-w-[52ch] text-ink-soft">No analyses yet. <a class="font-semibold" href="{% url 'analyzer:new' %}">Run your first one.</a></p>
+  {% endif %}
 </div>
-{% if analyses %}
-<ul class="mt-6 divide-y rounded-lg border bg-white">
-  {% for a in analyses %}
-  <li><a href="{% url 'analyzer:detail' a.pk %}" class="flex items-center justify-between gap-4 px-4 py-3 hover:bg-slate-50">
-    <div>
-      <p class="font-medium">{{ a.business_type }}</p>
-      <p class="text-sm text-slate-500">{{ a.created_at|date:"j M Y, H:i" }}{% with first=a.tasks.all.0 %}{% if first %} · Start with: {{ first.name }}{% endif %}{% endwith %}</p>
-    </div>
-    {% if a.status == 'done' %}<span class="shrink-0 text-sm font-semibold text-indigo-700">{{ a.total_hours_saved }} hrs/week</span>
-    {% else %}<span class="shrink-0 rounded bg-red-50 px-2 py-0.5 text-xs text-red-700">{{ a.get_status_display }}</span>{% endif %}
-  </a></li>
-  {% endfor %}
-</ul>
-{% else %}
-<p class="mt-6 text-slate-600">No analyses yet. <a class="text-indigo-600 hover:underline" href="{% url 'analyzer:new' %}">Run your first one.</a></p>
-{% endif %}
 {% endblock %}

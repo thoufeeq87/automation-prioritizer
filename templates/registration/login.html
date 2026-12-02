@@ -1,7 +1,9 @@
 {% extends "base.html" %}
-{% block title %}Log in · Automation Prioritizer{% endblock %}
+{% block title %}Log in | ThoufAI Tools{% endblock %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
 {% block content %}
-  {% url 'accounts:signup' as signup_url %}
+<div class="wrap py-10 sm:py-16">
   {% include "registration/_form_card.html" with heading="Log in" button="Log in" %}
-  <p class="mt-4 text-center text-sm text-slate-600">No account? <a class="text-indigo-600 hover:underline" href="{{ signup_url }}">Sign up</a></p>
+  <p class="mt-6 text-center font-ui">No account? <a class="font-semibold" href="{% url 'accounts:signup' %}">Sign up</a></p>
+</div>
 {% endblock %}

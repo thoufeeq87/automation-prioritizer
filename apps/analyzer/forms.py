@@ -7,7 +7,7 @@ from django.conf import settings
 class AnalysisForm(forms.Form):
     business_type = forms.CharField(
         max_length=200, label='Business type',
-        widget=forms.TextInput(attrs={'placeholder': 'e.g. Freelance designer, Etsy shop, SaaS founder'}))
+        widget=forms.TextInput(attrs={'placeholder': 'e.g. Freelance designer or Etsy shop'}))
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

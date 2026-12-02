@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block robots %}<meta name="robots" content="noindex">{% endblock %}
+{% block content %}
+<section class="py-14 sm:py-24">
+  <div class="wrap">
+    <div class="pop max-w-2xl p-6 shadow-pop-coral sm:p-10">
+      <span class="tag">{% block code %}Error{% endblock %}</span>
+      <h1 class="mb-4 font-head text-[clamp(2rem,5vw,3.2rem)] font-extrabold leading-[1.05] tracking-[-0.03em]">{% block heading %}Something went wrong{% endblock %}</h1>
+      <p class="mb-7 max-w-[46ch] text-ink-soft">{% block message %}Please try again in a moment.{% endblock %}</p>
+      <div class="flex flex-wrap gap-3">
+        <a class="btn" href="{% url 'tools:index' %}">Back to tools</a>
+        <a class="btn-ghost" href="/">ThoufAI home</a>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

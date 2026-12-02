@@ -1,37 +1,167 @@
 <!DOCTYPE html>
-<html lang="en" class="h-full bg-slate-50">
+<html lang="en">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>{% block title %}Automation Prioritizer{% endblock %}</title>
+  <title>{% block title %}Tools | ThoufAI{% endblock %}</title>
+  <meta name="description" content="{% block description %}Free AI tools for solo founders, built by ThoufAI. Small web apps that each do one job.{% endblock %}">
+  {% block robots %}{% endblock %}
+  <meta property="og:title" content="{% block og_title %}Tools | ThoufAI{% endblock %}">
+  <meta property="og:description" content="Free AI tools for solo founders, built by ThoufAI.">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="ThoufAI">
+  <meta property="og:image" content="https://thoufai.com/og.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'%3E%3Crect width='40' height='40' rx='11' fill='%232a4bff'/%3E%3Cpath d='M10 12h20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H20l-6 5v-5h-4a2 2 0 0 1-2-2V14a2 2 0 0 1 2-2z' fill='%23fff'/%3E%3Ccircle cx='26' cy='19' r='2.6' fill='%23ffc933'/%3E%3C/svg%3E">
+
+  {# Same fonts as thoufai.com #}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+
   <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    // Theme copied from the thoufai.com stylesheet (src/styles.ts in thoufai-site).
+    tailwind.config = {
+      theme: {
+        extend: {
+          colors: {
+            paper: '#f6f7fc',
+            card: '#ffffff',
+            ink: { DEFAULT: '#0f1b3d', soft: '#4b5675' },
+            line: '#dce1f0',
+            brand: { DEFAULT: '#2a4bff', dark: '#1a33c9', wash: '#e4e9ff' },
+            sun: { DEFAULT: '#ffc933', wash: '#fff4cc' },
+            mint: '#bff0d9',
+            coral: '#ff7a6b',
+            periwinkle: '#b9c4ff'
+          },
+          fontFamily: {
+            head: ['"Bricolage Grotesque"', '"Trebuchet MS"', 'system-ui', 'sans-serif'],
+            body: ['"Source Serif 4"', 'Georgia', '"Times New Roman"', 'serif'],
+            ui: ['"Bricolage Grotesque"', 'system-ui', '-apple-system', '"Segoe UI"', 'sans-serif']
+          },
+          borderRadius: { card: '14px' },
+          boxShadow: {
+            pop: '6px 6px 0 #0f1b3d',
+            'pop-sun': '6px 6px 0 #ffc933',
+            'pop-mint': '6px 6px 0 #bff0d9',
+            'pop-coral': '6px 6px 0 #ff7a6b',
+            'pop-blue': '6px 6px 0 #b9c4ff',
+            'pop-line': '6px 6px 0 #dce1f0'
+          }
+        }
+      }
+    };
+  </script>
+  <style type="text/tailwindcss">
+    @layer base {
+      html { scroll-behavior: smooth; }
+      a { color: #1a33c9; text-underline-offset: 3px; }
+      a:hover { color: #2a4bff; }
+      :focus-visible { outline: 3px solid #2a4bff; outline-offset: 3px; border-radius: 4px; }
+      img, svg { display: block; max-width: 100%; }
+    }
+    @layer components {
+      .wrap { width: min(1080px, 100% - 2.5rem); margin-inline: auto; }
+      .narrow { width: min(700px, 100% - 2.5rem); margin-inline: auto; }
+      .btn { @apply inline-block cursor-pointer rounded-full border-2 border-brand bg-brand px-6 py-3 font-ui text-[1.05rem] font-bold leading-snug text-white no-underline hover:border-brand-dark hover:bg-brand-dark hover:text-white; }
+      .btn-ghost { @apply inline-block cursor-pointer rounded-full border-2 border-ink bg-transparent px-6 py-3 font-ui text-[1.05rem] font-bold leading-snug text-ink no-underline hover:bg-ink hover:text-white; }
+      .btn-off { @apply inline-block cursor-not-allowed select-none rounded-full border-2 border-line bg-line px-6 py-3 font-ui text-[1.05rem] font-bold leading-snug text-ink-soft; }
+      .btn-sm { @apply px-4 py-1.5 text-[.95rem]; }
+      .navlink { @apply border-b-2 border-transparent py-1 font-ui text-base font-semibold text-ink-soft no-underline hover:border-brand hover:text-ink; }
+      .navlink[aria-current="page"] { @apply border-brand text-ink; }
+      .tag { @apply mb-2 inline-block rounded-full border border-sun bg-sun-wash px-2.5 py-0.5 font-ui text-[.85rem] font-bold text-[#6b4e00]; }
+      .tag-live { @apply border-ink bg-mint text-ink; }
+      .pop { @apply rounded-[18px] border-2 border-ink bg-card; }
+      .note { @apply rounded-r-[10px] border-l-4 border-sun bg-sun-wash px-4 py-3 font-ui text-[.95rem] leading-normal; }
+      .alert { @apply rounded-[14px] border-2 border-ink bg-coral px-4 py-3 font-ui text-ink shadow-[4px_4px_0_#0f1b3d]; }
+      .h-title { @apply font-head font-extrabold tracking-[-0.02em] leading-[1.15] text-ink; }
+      .lead { @apply text-[1.25rem] leading-[1.6] text-ink-soft; }
+      /* Form controls: white pills, like the sign-up box on thoufai.com */
+      .field, .formcard input:not([type=hidden]):not([type=checkbox]) { @apply w-full rounded-full border-2 border-ink bg-white px-4 py-2.5 font-ui text-base text-ink placeholder:text-ink-soft/70; }
+      .fsmall { @apply mb-1.5 text-[.9rem] leading-normal text-[#9fb3c4]; }
+    }
+  </style>
+  {% block extra_head %}{% endblock %}
 </head>
-<body class="min-h-full text-slate-800">
-  <header class="border-b bg-white">
-    <nav class="mx-auto flex max-w-5xl items-center justify-between px-4 py-3">
-      <a href="{% url 'core:home' %}" class="text-lg font-semibold text-indigo-600">Automation Prioritizer</a>
-      <div class="flex items-center gap-4 text-sm">
+<body class="bg-paper font-body text-[1.125rem] leading-[1.7] text-ink antialiased">
+  <a class="absolute -left-[999px] top-0 z-10 bg-ink px-4 py-2.5 text-white focus:left-0" href="#main">Skip to content</a>
+
+  {# ---- Shared header: same layout as thoufai.com. Main-site links are root paths, never under /tools/. ---- #}
+  <header class="border-b border-line bg-paper">
+    <div class="wrap flex flex-wrap items-center justify-between gap-4 py-4">
+      <a class="flex items-center gap-[.6rem] font-head text-2xl font-extrabold tracking-[-0.02em] text-ink no-underline hover:text-ink" href="/" aria-label="ThoufAI home">
+        <svg class="h-[34px] w-[34px]" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="#2a4bff"/><path d="M10 12h20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H20l-6 5v-5h-4a2 2 0 0 1-2-2V14a2 2 0 0 1 2-2z" fill="#fff"/><circle cx="26" cy="19" r="2.6" fill="#ffc933"/></svg>ThoufAI
+      </a>
+      <nav class="flex flex-wrap gap-x-[1.4rem] gap-y-1" aria-label="Main">
+        <a class="navlink" href="/">Home</a>
+        <a class="navlink" href="/blog.html">Blog</a>
+        <a class="navlink" href="/news.html">AI News</a>
+        <a class="navlink" href="{% url 'tools:index' %}" aria-current="page">Tools</a>
+        <a class="navlink" href="/about.html">About</a>
+      </nav>
+    </div>
+  </header>
+
+  {# ---- Account strip for the tools ---- #}
+  <div class="border-b border-line bg-brand-wash">
+    <div class="wrap flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2 font-ui text-[.95rem]">
+      <a class="font-bold text-ink no-underline hover:text-brand" href="{% url 'tools:index' %}">ThoufAI Tools</a>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-1">
         {% if user.is_authenticated %}
-          <a href="{% url 'analyzer:history' %}" class="hover:text-indigo-600">My analyses</a>
-          {% if user.is_staff %}<a href="{% url 'admin:index' %}" class="hover:text-indigo-600">Admin</a>{% endif %}
-          <span class="text-slate-400">{{ user.username }}</span>
+          <span class="text-ink-soft">{{ user.username }}</span>
+          <a href="{% url 'analyzer:history' %}">My analyses</a>
+          {% if user.is_staff %}<a href="{% url 'admin:index' %}">Admin</a>{% endif %}
           <form method="post" action="{% url 'accounts:logout' %}">{% csrf_token %}
-            <button type="submit" class="hover:text-indigo-600">Log out</button>
+            <button type="submit" class="cursor-pointer font-ui text-[.95rem] text-brand-dark underline underline-offset-[3px] hover:text-brand">Log out</button>
           </form>
         {% else %}
-          <a href="{% url 'accounts:login' %}" class="hover:text-indigo-600">Log in</a>
-          <a href="{% url 'accounts:signup' %}" class="rounded-md bg-indigo-600 px-3 py-1.5 text-white hover:bg-indigo-700">Sign up</a>
+          <a href="{% url 'accounts:login' %}">Log in</a>
+          <a class="btn btn-sm" href="{% url 'accounts:signup' %}">Sign up</a>
         {% endif %}
       </div>
-    </nav>
-  </header>
-  <main class="mx-auto max-w-5xl px-4 py-8">
+    </div>
+  </div>
+
+  <main id="main">
     {% if messages %}
-      {% for message in messages %}
-        <div class="mb-4 rounded-md bg-indigo-50 px-4 py-3 text-sm text-indigo-800">{{ message }}</div>
-      {% endfor %}
+      <div class="wrap pt-6">
+        {% for message in messages %}<p class="note mb-2">{{ message }}</p>{% endfor %}
+      </div>
     {% endif %}
     {% block content %}{% endblock %}
   </main>
+
+  {# ---- Shared footer: same as thoufai.com ---- #}
+  <footer class="mt-12 bg-ink py-10 font-ui text-[.98rem] text-[#d6e1ea]">
+    <div class="wrap flex flex-wrap justify-between gap-8">
+      <div>
+        <p class="mb-1.5 leading-normal"><strong>ThoufAI</strong></p>
+        <p class="fsmall">Honest AI tool reviews in simple words.</p>
+        <p class="fsmall">&copy; {% now "Y" %} ThoufAI.com</p>
+        <form class="mt-4 max-w-[26rem]" method="post" action="/subscribe">
+          <label class="mb-1.5 block font-bold text-white" for="em">Get the best post of the week by email</label>
+          <div class="flex flex-wrap gap-2">
+            <input id="em" name="email" type="email" required maxlength="120" autocomplete="email" placeholder="you@example.com" class="min-w-0 flex-[1_1_12rem] rounded-full border-2 border-white bg-white px-[.9rem] py-[.6rem] font-ui text-base text-ink">
+            <input name="website" tabindex="-1" autocomplete="off" aria-hidden="true" class="absolute -left-[9999px] h-px w-px opacity-0">
+            <button type="submit" class="cursor-pointer rounded-full border-2 border-sun bg-sun px-5 py-[.6rem] font-ui text-base font-bold text-ink hover:border-white hover:bg-white">Subscribe</button>
+          </div>
+          <p class="fsmall mt-1.5">One short email a week. Leave any time. <a class="text-white hover:text-white" href="/privacy.html">Privacy</a></p>
+        </form>
+      </div>
+      <div>
+        <div class="flex max-w-[34rem] flex-wrap gap-x-[1.4rem] gap-y-1">
+          <a class="text-white hover:text-white" href="/about.html">About</a>
+          <a class="text-white hover:text-white" href="/disclosure.html">Affiliate disclosure</a>
+          <a class="text-white hover:text-white" href="/privacy.html">Privacy policy</a>
+          <a class="text-white hover:text-white" href="/cookies.html">Cookie policy</a>
+          <a class="text-white hover:text-white" href="/terms.html">Terms</a>
+          <a class="text-white hover:text-white" href="mailto:hello@thoufai.com">Contact</a>
+        </div>
+        <p class="fsmall mt-3">Some links on this site are affiliate links. <a class="text-white hover:text-white" href="/disclosure.html">Learn more</a>.</p>
+      </div>
+    </div>
+  </footer>
 </body>
 </html>

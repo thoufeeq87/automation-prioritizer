@@ -4,6 +4,8 @@ set -e
 
 python manage.py migrate --noinput
 python manage.py createcachetable
+# Idempotent: matches tools by slug, never duplicates, never overwrites admin edits.
+python manage.py seed_tools
 
 # gthread workers: Claude calls take many seconds, so threads keep a worker free for other
 # requests while one waits. The long timeout covers the slowest case (retry after a bad reply).

@@ -88,6 +88,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'apps.core',
+    'apps.tools',
     'apps.accounts',
     'apps.analyzer',
 ]
@@ -193,7 +194,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 # Auth
 LOGIN_URL = 'accounts:login'
 LOGIN_REDIRECT_URL = 'analyzer:history'
-LOGOUT_REDIRECT_URL = 'core:home'
+LOGOUT_REDIRECT_URL = 'tools:index'
 
 # LLM (Anthropic)
 ANTHROPIC_API_KEY = os.environ.get('ANTHROPIC_API_KEY', '')

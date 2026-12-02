@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}AI tools for solo founders | ThoufAI{% endblock %}
+{% block og_title %}AI tools for solo founders | ThoufAI{% endblock %}
+{% block content %}
+<section class="pb-10 pt-12 sm:pb-12 sm:pt-[4.5rem]">
+  <div class="wrap">
+    <h1 class="mb-5 max-w-[16ch] font-head text-[clamp(2.4rem,6.4vw,4.4rem)] font-extrabold leading-none tracking-[-0.04em]">AI tools for solo founders</h1>
+    <p class="lead mb-0 max-w-[40ch]">Small web apps that each do one job, so one person can run a business with less busywork.</p>
+    <p class="mt-6 font-ui text-base font-semibold leading-snug">
+      <span class="tag tag-live mb-0">{{ live_count }} live</span>
+      <span class="tag mb-0">{{ soon_count }} coming soon</span>
+    </p>
+  </div>
+</section>
+
+<section class="bg-brand-wash py-10 sm:py-12">
+  <div class="wrap">
+    <h2 class="h-title mb-2 text-[clamp(1.7rem,3.4vw,2.3rem)]">All tools</h2>
+    <p class="mb-8 max-w-[52ch] text-ink-soft">Open a live tool to try it. The rest are on the way.</p>
+
+    <ul class="grid list-none grid-cols-1 gap-6 p-0 sm:grid-cols-2 lg:grid-cols-3" id="tool-grid">
+      {% for tool in tools %}
+      <li class="pop flex flex-col p-6 {% if tool.is_live %}shadow-pop-sun{% else %}shadow-pop-line{% endif %}" data-tool="{{ tool.slug }}" data-status="{{ tool.status }}">
+        {% if tool.is_live %}<div><span class="tag tag-live">Live</span></div>{% endif %}
+        <h3 class="h-title mb-2 text-[1.3rem] leading-[1.2]">{{ tool.name }}</h3>
+        <p class="mb-0 text-[1.02rem] leading-[1.55] text-ink-soft">{{ tool.description }}</p>
+        <div class="mt-auto pt-5">
+          {% if tool.is_live %}
+            <a class="btn w-full text-center sm:w-auto" href="{{ tool.get_absolute_url }}">Open tool</a>
+          {% else %}
+            <span class="btn-off w-full text-center sm:w-auto" aria-disabled="true">Coming soon</span>
+          {% endif %}
+        </div>
+      </li>
+      {% empty %}
+      <li class="pop p-6 sm:col-span-2 lg:col-span-3">No tools yet. Run <code>python manage.py seed_tools</code>.</li>
+      {% endfor %}
+    </ul>
+  </div>
+</section>
+{% endblock %}

@@ -1,39 +1,53 @@
 {% extends "base.html" %}
-{% block title %}New analysis · Automation Prioritizer{% endblock %}
+{% block title %}Automation Idea Generator | ThoufAI{% endblock %}
+{% block og_title %}Automation Idea Generator | ThoufAI{% endblock %}
+{% block description %}Enter your business type and weekly tasks and get a ranked list of what to automate first, with estimated hours saved.{% endblock %}
 {% block content %}
-<h1 class="text-2xl font-semibold">What should you automate first?</h1>
-<p class="mt-1 text-slate-600">List the tasks you do every week and roughly how many hours each takes.</p>
+<div class="wrap py-10 sm:py-14">
+  <a class="font-ui text-[.95rem] font-semibold" href="{% url 'tools:index' %}">&larr; All tools</a>
+  <h1 class="mb-4 mt-3 max-w-[18ch] font-head text-[clamp(2.2rem,5.4vw,3.6rem)] font-extrabold leading-[1.02] tracking-[-0.04em]">Automation Idea Generator</h1>
+  <p class="lead mb-8 max-w-[44ch]">List the tasks you do every week and roughly how many hours each takes. You get a ranked list of what to automate first.</p>
 
-<form method="post" id="analysis-form" class="mt-6 space-y-6 rounded-lg border bg-white p-6 shadow-sm">
-  {% csrf_token %}
-  {% if error %}<p class="rounded bg-red-50 px-3 py-2 text-sm text-red-700">{{ error }}</p>{% endif %}
-  <div>
-    <label for="{{ form.business_type.id_for_label }}" class="mb-1 block text-sm font-medium">{{ form.business_type.label }}</label>
-    <div class="[&_input]:w-full [&_input]:rounded-md [&_input]:border [&_input]:border-slate-300 [&_input]:px-3 [&_input]:py-2">{{ form.business_type }}</div>
-    {% for e in form.business_type.errors %}<p class="mt-1 text-sm text-red-600">{{ e }}</p>{% endfor %}
-  </div>
+  <form method="post" id="analysis-form" class="formcard pop max-w-3xl p-5 shadow-pop-sun sm:p-8">
+    {% csrf_token %}
+    <div class="space-y-7">
+    {% if error %}<p class="alert" role="alert">{{ error }}</p>{% endif %}
 
-  <div>
-    <div class="mb-1 flex items-center justify-between">
-      <span class="text-sm font-medium">Weekly tasks</span>
-      <span class="text-xs text-slate-500"><span id="row-count"></span> / {{ max_tasks|default:20 }}</span>
+    <div>
+      <label for="{{ form.business_type.id_for_label }}" class="mb-1.5 block font-ui font-bold">{{ form.business_type.label }}</label>
+      {{ form.business_type }}
+      {% for e in form.business_type.errors %}<p class="mt-1 font-ui text-[.95rem] font-semibold text-[#b3261e]">{{ e }}</p>{% endfor %}
     </div>
-    {% for e in form.task_errors %}<p class="mb-1 text-sm text-red-600">{{ e }}</p>{% endfor %}
-    <div id="task-rows" class="space-y-2">
-      {% for row in form.task_rows %}
-      <div class="task-row flex gap-2">
-        <input type="text" name="task_name" value="{{ row.name }}" maxlength="200" placeholder="Task, e.g. Sending invoices" class="min-w-0 flex-1 rounded-md border border-slate-300 px-3 py-2">
-        <input type="number" name="task_hours" value="{{ row.hours }}" min="0.1" max="80" step="0.1" placeholder="Hrs/week" class="w-28 rounded-md border border-slate-300 px-3 py-2">
-        <button type="button" class="remove-row rounded-md px-2 text-slate-400 hover:text-red-600" aria-label="Remove task">✕</button>
+
+    <div>
+      <div class="mb-1.5 flex items-center justify-between font-ui">
+        <span class="font-bold">Weekly tasks</span>
+        <span class="text-[.9rem] text-ink-soft"><span id="row-count"></span> / {{ max_tasks|default:20 }}</span>
       </div>
-      {% endfor %}
+      {% for e in form.task_errors %}<p class="mb-1 font-ui text-[.95rem] font-semibold text-[#b3261e]">{{ e }}</p>{% endfor %}
+      <div id="task-rows" class="space-y-2.5">
+        {% for row in form.task_rows %}
+        <div class="task-row flex items-center gap-2">
+          <input type="text" name="task_name" value="{{ row.name }}" maxlength="200" placeholder="e.g. Sending invoices" aria-label="Task name" class="min-w-0 flex-1">
+          <input type="number" name="task_hours" value="{{ row.hours }}" min="0.1" max="80" step="0.1" placeholder="Hrs" aria-label="Hours per week" class="!w-24 shrink-0 sm:!w-28">
+          <button type="button" class="remove-row grid h-9 w-9 shrink-0 cursor-pointer place-items-center rounded-full border-2 border-ink bg-white font-ui font-bold leading-none text-ink hover:bg-coral" aria-label="Remove task">&times;</button>
+        </div>
+        {% endfor %}
+      </div>
+      <button type="button" id="add-row" class="btn-ghost btn-sm mt-4">+ Add another task</button>
     </div>
-    <button type="button" id="add-row" class="mt-3 text-sm font-medium text-indigo-600 hover:underline">+ Add another task</button>
-  </div>
 
-  <button type="submit" id="submit-btn" class="rounded-md bg-indigo-600 px-5 py-2 font-medium text-white hover:bg-indigo-700 disabled:opacity-60">Rank my tasks</button>
-  <p id="wait-msg" class="hidden text-sm text-slate-500">Analyzing your tasks. This can take up to a minute…</p>
-</form>
+    <div>
+      <button type="submit" id="submit-btn" class="btn w-full disabled:opacity-60 sm:w-auto">Rank my tasks</button>
+      <p id="wait-msg" class="mt-3 hidden font-ui text-[.95rem] text-ink-soft">Analyzing your tasks. This can take up to a minute&hellip;</p>
+    </div>
+    </div>
+  </form>
+
+  {% if user.is_authenticated %}
+  <p class="mt-6 font-ui"><a class="font-semibold" href="{% url 'analyzer:history' %}">See my past analyses</a></p>
+  {% endif %}
+</div>
 
 <script>
 (function () {
@@ -45,7 +59,7 @@
     var n = rows.querySelectorAll('.task-row').length;
     count.textContent = n;
     addBtn.classList.toggle('hidden', n >= MAX);
-    rows.querySelectorAll('.remove-row').forEach(function (b) { b.classList.toggle('invisible', n === 1); });
+    rows.querySelectorAll('.remove-row').forEach(function (b) { b.classList.toggle('hidden', n === 1); });
   }
   addBtn.addEventListener('click', function () {
     var clone = rows.querySelector('.task-row').cloneNode(true);
@@ -53,9 +67,8 @@
     rows.appendChild(clone); refresh(); clone.querySelector('input').focus();
   });
   rows.addEventListener('click', function (e) {
-    if (e.target.classList.contains('remove-row') && rows.children.length > 1) {
-      e.target.closest('.task-row').remove(); refresh();
-    }
+    var btn = e.target.closest('.remove-row');
+    if (btn && rows.children.length > 1) { btn.closest('.task-row').remove(); refresh(); }
   });
   document.getElementById('analysis-form').addEventListener('submit', function () {
     var b = document.getElementById('submit-btn'); b.disabled = true; b.textContent = 'Analyzing…';
